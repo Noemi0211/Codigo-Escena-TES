@@ -1,0 +1,51 @@
+name: Publicar Código Escena TES
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Preparar aplicación para la ruta de Pages
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const base = '/Codigo-Escena-TES/';
+          const file = 'vite.config.ts';
+          const config = fs.readFileSync(file,'utf8').replaceAll("'/pwa-", "'"+base+"pwa-").replaceAll(": '/'", ": '"+base+"'").replace('plugins: [', "base: '"+base+"', plugins: [");
+          fs.writeFileSync(file,config);
+          JS
+          npm run build
+          grep -q '/Codigo-Escena-TES/assets/' dist/index.html
+          test -f dist/sw.js
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/deploy-pages@v4
+        id: deployment
