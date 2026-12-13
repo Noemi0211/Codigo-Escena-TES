@@ -49,3 +49,22 @@ jobs:
           enablement: true
       - uses: actions/deploy-pages@v4
         id: deployment
+  verify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Comprobar la interfaz pública con Chrome
+        run: |
+          url="https://noemi0211.github.io/Codigo-Escena-TES/"
+          for attempt in 1 2 3; do
+            google-chrome --headless --disable-gpu --virtual-time-budget=12000 --dump-dom "$url" > /tmp/escena.html 2>/tmp/chrome.log
+            grep -oE '<script [^>]+>' /tmp/escena.html | head -5
+            if grep -q '<button' /tmp/escena.html; then
+              sed 's/<[^>]*>/ /g' /tmp/escena.html | tr -s ' ' | tail -c 700
+              exit 0
+            fi
+            sleep 8
+          done
+          tail -10 /tmp/chrome.log
+          exit 1
